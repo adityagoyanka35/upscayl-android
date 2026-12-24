@@ -21,13 +21,28 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK 35 components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          set +e
+          gradle assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          STATUS=$?
+          cat build.log
+          if [ $STATUS -ne 0 ]; then
+            ERR=$(grep -E "^(e: |FAILURE:|> |What went wrong|BUILD FAILED|Execution failed|Could not|A problem occurred)" build.log | head -n 30 | tr '\n' ' ')
+            echo "::error title=Gradle Build Error::${ERR}"
+            exit $STATUS
+          fi
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
