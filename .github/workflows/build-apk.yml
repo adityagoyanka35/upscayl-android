@@ -40,12 +40,15 @@ jobs:
       - name: Build Debug APK
         run: |
           set +e
-          gradle assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          gradle assembleDebug --no-daemon > build.log 2>&1
           STATUS=$?
           cat build.log
           if [ $STATUS -ne 0 ]; then
-            ERR=$(grep -E "^(e: |FAILURE:|> |What went wrong|BUILD FAILED|Execution failed|Could not|A problem occurred)" build.log | head -n 30 | tr '\n' ' ')
-            echo "::error title=Gradle Build Error::${ERR}"
+            ERR=$(awk '/FAILURE:|What went wrong|Where:|e: /{flag=1} flag{print; count++} count>=25{exit}' build.log | tr '\n' ' ' | cut -c1-900)
+            if [ -z "$ERR" ]; then
+              ERR=$(tail -n 25 build.log | tr '\n' ' ' | cut -c1-900)
+            fi
+            echo "::error title=Gradle Error::${ERR}"
             exit $STATUS
           fi
 
